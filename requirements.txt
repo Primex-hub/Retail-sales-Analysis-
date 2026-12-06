@@ -1,0 +1,6 @@
+# Python dependencies for the Retail Sales notebook
+pandas
+numpy
+matplotlib
+seaborn
+jupyter

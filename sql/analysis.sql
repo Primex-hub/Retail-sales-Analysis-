@@ -1,3 +1,15 @@
+-- Retail Sales Analysis - SQL queries
+-- Dataset: data/raw/retail_sales.csv (80,000 synthetic orders; order_date spans 2022-05-17 to 2241-05-28).
+-- Author: Primex-hub | License: MIT
+--
+-- How to run:
+--   1) Create the database/table below.
+--   2) Set LOAD DATA INFILE to the absolute path of data/raw/retail_sales.csv on your machine.
+--      (MySQL requires secure_file_priv to permit the directory.)
+--   3) Run the queries top to bottom.
+--
+-- NOTE: the data is synthetic (see data/README.md), so time-series results across
+-- years are a property of the generated dates, not a real business trend.
 create database if not exists retail_db;
 use retail_db;
 create table if not exists retail_sales
@@ -23,18 +35,18 @@ create table if not exists retail_sales
 select * from retail_sales limit 5;
 describe retail_sales;
 SHOW VARIABLES LIKE 'secure_file_priv';
-LOAD DATA INFILE 'C:/ProgramData/MySQL/MySQL Server 8.0/Uploads/retail_sales.csv'
+LOAD DATA INFILE '/absolute/path/to/data/raw/retail_sales.csv'
 INTO TABLE retail_sales
 FIELDS TERMINATED BY ','
 IGNORE 1 ROWS;
-# Total Revenue by Region (Highest to Lowest)
+-- Total Revenue by Region (Highest to Lowest)
 SELECT
     region,
     SUM(net_revenue) AS total_revenue
 FROM retail_sales
 GROUP BY region
 ORDER BY total_revenue DESC;
-# Top 5 customers by Total Spending
+-- Top 5 customers by Total Spending
 SELECT
     customer_name,
     SUM(net_revenue) AS total_spending
@@ -42,7 +54,7 @@ FROM retail_sales
 GROUP BY customer_name
 ORDER BY total_spending DESC
 LIMIT 5;
-# Monthly Revenue Trend
+-- Monthly Revenue Trend
 SELECT
     YEAR(order_date) AS year,
     MONTH(order_date) AS month,
@@ -51,22 +63,26 @@ SELECT
 FROM retail_sales
 GROUP BY YEAR(order_date), MONTH(order_date)
 ORDER BY year, month;
-# Returned Rate By Category
+-- Return rate by category
+-- Return rate = returned orders / total orders * 100, per category.
 SELECT
-    YEAR(order_date) AS year,
-    MONTH(order_date) AS month,
-    SUM(net_revenue) AS total_revenue,
-    COUNT(order_id) AS total_orders
+    category,
+    COUNT(*) AS total_orders,
+    SUM(CASE WHEN returned = 'Yes' THEN 1 ELSE 0 END) AS returned_orders,
+    ROUND(
+        100.0 * SUM(CASE WHEN returned = 'Yes' THEN 1 ELSE 0 END) / COUNT(*),
+        2
+    ) AS return_rate_pct
 FROM retail_sales
-GROUP BY YEAR(order_date), MONTH(order_date)
-ORDER BY year, month;
-# Average Delivery Days by Payment Method
+GROUP BY category
+ORDER BY return_rate_pct DESC;
+-- Average Delivery Days by Payment Method
 SELECT
     payment_method,
     ROUND(AVG(delivery_days),2) AS avg_delivery_days
 FROM retail_sales
 GROUP BY payment_method;
-# Revenue Contribution By Category
+-- Revenue Contribution By Category
 SELECT
     category,
     SUM(net_revenue) AS revenue,
@@ -78,7 +94,7 @@ SELECT
 FROM retail_sales
 GROUP BY category
 ORDER BY revenue DESC;
-# Customers who placed more than % orders 
+-- Customers who placed more than % orders 
 SELECT
     customer_name,
     COUNT(order_id) AS total_orders
@@ -86,7 +102,7 @@ FROM retail_sales
 GROUP BY customer_name
 HAVING COUNT(order_id) > 5
 ORDER BY total_orders DESC;
-# Month-Over-month Revenue Growth Using lag
+-- Month-Over-month Revenue Growth Using lag
 WITH monthly_revenue AS (
     SELECT
         YEAR(order_date) AS year,
@@ -110,7 +126,7 @@ SELECT
         2
     ) AS growth_pct
 FROM monthly_revenue;
-# Product With Above-Avarage Revenue per unit
+-- Product With Above-Avarage Revenue per unit
 SELECT
     product_name,
     SUM(net_revenue) / SUM(quantity) AS revenue_per_unit
@@ -128,7 +144,7 @@ HAVING revenue_per_unit >
     ) AS avg_table
 )
 ORDER BY revenue_per_unit DESC;
-# Rank salespersons Total Revenue Using Rank
+-- Rank salespersons Total Revenue Using Rank
 SELECT
     salesperson_id,
     SUM(net_revenue) AS total_revenue,
